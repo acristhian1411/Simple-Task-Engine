@@ -16,7 +16,12 @@
       <button id="connect">Guardar y verificar conexión</button>
       <p id="status" role="status"></p>
       <button id="start" class="primary" disabled>Grabar pestaña actual</button>
-      <p class="hint">Al iniciar, el navegador pedirá permiso para compartir pantalla.</p>
+      <p id="startHint" class="hint">Al iniciar, el navegador pedirá permiso para compartir pantalla.</p>
+      <section id="activeCapture" hidden>
+        <p class="hint">Hay una grabación en curso.</p>
+        <button id="stopActive" class="danger">Detener y revisar</button>
+        <button id="openRecorder">Ir al grabador</button>
+      </section>
     </main>
     <script src="popup.js"></script>
   </body>

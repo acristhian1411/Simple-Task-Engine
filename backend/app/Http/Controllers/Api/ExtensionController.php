@@ -15,7 +15,14 @@ class ExtensionController extends ApiController
 {
     public function session(Request $request)
     {
-        return response()->json(['data' => $request->user()->only('id', 'name', 'email')]);
+        // URL del frontend para que la extensión enlace a la grabación (sin FRONTEND_URL no hay enlace).
+        $appUrl = config('app.frontend_url');
+
+        return response()->json([
+            'data' => $request->user()->only('id', 'name', 'email') + [
+                'app_url' => $appUrl ? rtrim($appUrl, '/') : null,
+            ],
+        ]);
     }
 
     public function bugs()

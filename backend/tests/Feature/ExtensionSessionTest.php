@@ -58,6 +58,12 @@ class ExtensionSessionTest extends TestCase
             ->assertJsonPath('data.id', $userId)
             ->assertJsonPath('data.name', 'QA User');
 
+        config(['app.frontend_url' => 'https://app.example.test/']);
+        $this->withHeader('Authorization', "Bearer {$rawToken}")
+            ->getJson('/api/extension/session')
+            ->assertOk()
+            ->assertJsonPath('data.app_url', 'https://app.example.test');
+
         DB::table('extension_tokens')->update(['revoked_at' => now()]);
         $this->withHeader('Authorization', "Bearer {$rawToken}")
             ->getJson('/api/extension/session')

@@ -10,9 +10,11 @@
     <main>
       <header>
         <p class="eyebrow">MAIUS BUG RECORDER</p>
-        <h1>Grabar reporte</h1>
+        <h1 id="heading">Grabar reporte</h1>
         <p id="target" class="muted"></p>
       </header>
+
+      <video id="preview" controls playsinline hidden></video>
 
       <label for="title">Título de la grabación</label>
       <input id="title" maxlength="150" placeholder="Descripción breve del problema">
@@ -27,7 +29,7 @@
         <label for="bugTitle">Título del bug</label>
         <input id="bugTitle" maxlength="150">
         <label for="bugDescription">Descripción</label>
-        <textarea id="bugDescription" rows="4"></textarea>
+        <textarea id="bugDescription" rows="4" placeholder="Pasos para reproducir, qué esperabas y qué pasó"></textarea>
         <label for="severity">Severidad</label>
         <select id="severity">
           <option value="low">Baja</option>
@@ -42,8 +44,12 @@
         Incluir micrófono
       </label>
       <button id="start" class="primary">Elegir pantalla y empezar</button>
-      <button id="stop" class="danger" hidden>Detener y guardar</button>
-      <button id="retry" class="primary" hidden>Reintentar carga</button>
+      <button id="stop" class="danger" hidden>Detener y revisar</button>
+      <button id="save" class="primary" hidden>Guardar en Maius</button>
+      <button id="discard" class="secondary" hidden>Descartar grabación</button>
+      <a id="openLink" class="button primary" target="_blank" rel="noopener" hidden>Abrir en Maius</a>
+      <button id="copyLink" class="secondary" hidden>Copiar enlace</button>
+      <progress id="progress" max="100" value="0" hidden></progress>
       <p id="status" role="status" aria-live="polite">Cargando sesión…</p>
     </main>
     <script src="recorder.js"></script>

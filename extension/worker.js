@@ -107,6 +107,23 @@ async function readAndClearLogs(captureId) {
   });
 }
 
+async function endCapture(capture) {
+  await writeQueue;
+  await api.storage.local.set({ [captureKey]: { ...capture, active: false } });
+  api.tabs.sendMessage(capture.tabId, { type: "toolbar:remove" }).catch(() => {});
+  return capture.id ? readAndClearLogs(capture.id) : { console: [], network: [] };
+}
+
+function sendToRecorder(action, capture) {
+  if (!recorderPort) return false;
+  try {
+    recorderPort.postMessage({ type: "recording:control", action, micEnabled: capture?.micEnabled });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function matchingCapture(tabId, callback, includePaused = false) {
   api.storage.local.get(captureKey).then(({ [captureKey]: capture }) => {
     if (capture?.active && (includePaused || !capture.paused) && capture.tabId === tabId) callback(capture);
@@ -119,6 +136,7 @@ api.webRequest.onBeforeRequest.addListener((details) => {
     appendLog("network", {
       source: "browser",
       event: "request",
+      request_id: details.requestId,
       url: sanitizeUrl(details.url),
       method: details.method,
       type: details.type,
@@ -247,20 +265,35 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return { ok: false };
       }
       await api.storage.local.set({ [captureKey]: capture });
-      try {
-        recorderPort?.postMessage({ type: "recording:control", action: message.action, micEnabled: capture.micEnabled });
-      } catch {}
+      sendToRecorder(message.action, capture);
       return { ok: true, paused: capture.paused, micEnabled: capture.micEnabled };
     }
 
+    // Estado de la grabación para el popup. Si la pestaña del grabador ya no existe,
+    // la captura quedó huérfana: se limpia para no seguir inyectando la barra.
+    if (message.type === "capture:state") {
+      const { [captureKey]: capture } = await api.storage.local.get(captureKey);
+      if (!capture?.active) return { active: false };
+      try {
+        await api.tabs.get(capture.recorderTabId);
+      } catch {
+        await endCapture(capture);
+        return { active: false };
+      }
+      return { active: true, paused: capture.paused, tabId: capture.tabId, recorderTabId: capture.recorderTabId };
+    }
+
+    // Detener desde el popup de la extensión.
+    if (message.type === "capture:stop") {
+      const { [captureKey]: capture } = await api.storage.local.get(captureKey);
+      if (!capture?.active) return { ok: false };
+      return { ok: sendToRecorder("stop", capture) };
+    }
+
     if (message.type === "capture:finish") {
-      await writeQueue;
       const { [captureKey]: capture } = await api.storage.local.get(captureKey);
       if (!capture || capture.tabId !== message.tabId) return { console: [], network: [] };
-      capture.active = false;
-      await api.storage.local.set({ [captureKey]: capture });
-      api.tabs.sendMessage(capture.tabId, { type: "toolbar:remove" }).catch(() => {});
-      return capture.id ? readAndClearLogs(capture.id) : { console: [], network: [] };
+      return endCapture(capture);
     }
     return { ok: false };
   };
@@ -298,6 +331,15 @@ async function injectCapture(tabId) {
     injectImmediately: true,
   });
 }
+
+api.tabs.onRemoved.addListener(async (tabId) => {
+  const { [captureKey]: capture } = await api.storage.local.get(captureKey);
+  if (!capture?.active) return;
+  // Se cerró el grabador: no hay quien guarde el video, se descarta la captura.
+  if (tabId === capture.recorderTabId) await endCapture(capture).catch(() => {});
+  // Se cerró la página grabada: se detiene para revisar y guardar lo que hubo.
+  else if (tabId === capture.tabId) sendToRecorder("stop", capture);
+});
 
 api.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status !== "loading") return;
