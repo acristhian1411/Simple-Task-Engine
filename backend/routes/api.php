@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Audits\AuditController;
 use App\Http\Controllers\Api\BoardController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\ListController;
 use App\Http\Controllers\Api\TaskController;
 use App\Http\Controllers\Api\SubtaskController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Api\TestCaseController;
 use App\Http\Controllers\Api\TestStepController;
 use App\Http\Controllers\Api\TestCaseActorController;
 use App\Http\Controllers\Api\RecordingController;
+use App\Http\Controllers\Api\ExtensionController;
 use App\Http\Controllers\Api\MetricsController;
 use App\Http\Controllers\Comments\CommentsController;
 Route::get('/user', function (Request $request) {
@@ -25,11 +27,15 @@ Route::get('/user', function (Request $request) {
 })->middleware('auth:sanctum');
 
 Route::post('/auth/login', [AuthController::class, 'login']);
-Route::post('/auth/register', [AuthController::class, 'register']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
+
+    Route::middleware('admin')->group(function () {
+        Route::apiResource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('users/{user}/reset-password', [UserController::class, 'resetPassword']);
+    });
 
     Route::group(['prefix' => 'audits'], function (): void {
         Route::get('/auditable/{auditableId}', [AuditController::class, 'getAuditByAuditableId']);
@@ -91,7 +97,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Recordings
     Route::apiResource('recordings', RecordingController::class);
+    Route::get('recordings/{id}/file', [RecordingController::class, 'file']);
+    Route::get('recordings/{id}/logs', [RecordingController::class, 'logs']);
     Route::post('recordings/{id}/attach', [RecordingController::class, 'attachTo']);
+    Route::post('recordings/{id}/detach', [RecordingController::class, 'detach']);
     Route::post('recordings/{id}/complete', [RecordingController::class, 'markCompleted']);
     Route::post('recordings/{id}/failed', [RecordingController::class, 'markFailed']);
 
@@ -109,6 +118,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::apiResource('test-steps', TestStepController::class);
     Route::apiResource('test-case-actors', TestCaseActorController::class);
+});
+
+Route::middleware('auth.extension')->prefix('extension')->group(function () {
+    Route::get('session', [ExtensionController::class, 'session']);
+    Route::get('bugs', [ExtensionController::class, 'bugs']);
+    Route::post('bugs', [ExtensionController::class, 'createBug']);
+    Route::post('recordings', [ExtensionController::class, 'storeRecording']);
 });
 
 // Dashboard

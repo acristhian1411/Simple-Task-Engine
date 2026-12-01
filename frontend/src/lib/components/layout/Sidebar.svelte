@@ -23,6 +23,7 @@
       href: "/boards",
     },
     { id: "bugs", label: "Bugs", icon: "bug_report", href: "/bugs" },
+    { id: "recordings", label: "Grabaciones", icon: "videocam", href: "/recordings" },
     {
       id: "components",
       label: "Componentes",
@@ -51,7 +52,7 @@
       id: "members",
       label: "Miembros",
       icon: "group",
-      href: null,
+      href: "/members",
     },
     {
       id: "reports",
@@ -132,6 +133,7 @@
     <!-- Navigation Items -->
     <div class="flex flex-col gap-1">
       {#each navItems as item}
+        {#if item.id !== "members" || user?.is_admin}
         <button
           class={activeItem === item.id ? "nav-item-active" : "nav-item"}
           on:click={() => handleNavClick(item)}
@@ -151,6 +153,7 @@
             {item.label}
           </p>
         </button>
+        {/if}
       {/each}
     </div>
   </div>
