@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\TestCaseActorController;
 use App\Http\Controllers\Api\RecordingController;
 use App\Http\Controllers\Api\ExtensionController;
 use App\Http\Controllers\Api\MetricsController;
+use App\Http\Controllers\Api\PsalmController;
 use App\Http\Controllers\Comments\CommentsController;
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -87,6 +88,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('bugs/{id}/tasks/{taskId}', [BugController::class, 'unlinkTask']);
     Route::get('bugs/{id}/tasks', [BugController::class, 'tasks']);
     Route::post('bugs/{id}/recordings', [BugController::class, 'attachRecording']);
+
+    // Psalm (análisis estático): las rutas literales van antes que cualquier {id}
+    Route::prefix('psalm')->group(function () {
+        Route::get('summary', [PsalmController::class, 'summary']);
+        Route::get('files', [PsalmController::class, 'files']);
+        Route::get('imports', [PsalmController::class, 'imports']);
+        Route::post('import', [PsalmController::class, 'import']);
+    });
 
     // Extension tokens
     Route::post('extension-tokens/issue', [ExtentionTokenController::class, 'issue']);
