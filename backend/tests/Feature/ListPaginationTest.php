@@ -54,6 +54,14 @@ class ListPaginationTest extends TestCase
             $table->unsignedBigInteger('test_case_id')->nullable();
             $table->unsignedBigInteger('test_step_id')->nullable();
             $table->unsignedBigInteger('reported_by_id')->nullable();
+            // Los bugs importados de Psalm se marcan con is_psalm; el listado
+            // muestra por defecto solo los manuales.
+            $table->boolean('is_psalm')->default(false);
+            $table->string('psalm_id', 32)->nullable();
+            $table->string('psalm_type', 150)->nullable();
+            $table->string('psalm_severity', 20)->nullable();
+            $table->string('psalm_category', 50)->nullable();
+            $table->string('psalm_file', 500)->nullable();
             $table->softDeletes();
             $table->timestamps();
         });
