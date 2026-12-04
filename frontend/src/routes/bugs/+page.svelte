@@ -1,12 +1,13 @@
 <script>
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { Bug, Plus, Search } from "lucide-svelte";
+  import { Bug, Plus, Search, ListPlus } from "lucide-svelte";
   import { refreshMe } from "$lib/stores/auth.js";
   import { getBugs } from "$lib/api/bugs.js";
   import { getAllComponents } from "$lib/api/components.js";
   import Pagination from "$lib/components/ui/Pagination.svelte";
   import ComponentSelect from "$lib/components/ComponentSelect.svelte";
+  import CreateTaskModal from "$lib/components/psalm/CreateTaskModal.svelte";
 
   let bugs = $state([]);
   let components = $state([]);
@@ -23,7 +24,25 @@
   let selectedStatus = $state("all");
   let selectedSeverity = $state("all");
   let selectedComponent = $state("");
+  // "manual" (por defecto) | "psalm" | "all"
+  let selectedSource = $state("manual");
+  let taskBug = $state(null);
   let searchTimer;
+
+  const sourceMap = {
+    manual: {
+      label: "Solo bugs manuales",
+      cls: "bg-indigo-600 text-white border-indigo-600",
+    },
+    psalm: {
+      label: "Solo de Psalm",
+      cls: "bg-indigo-600 text-white border-indigo-600",
+    },
+    all: {
+      label: "Ver todos",
+      cls: "bg-indigo-600 text-white border-indigo-600",
+    },
+  };
 
   const statusMap = {
     open: { label: "Abierto", cls: "status-todo" },
@@ -50,6 +69,7 @@
         status: selectedStatus === "all" ? undefined : selectedStatus,
         severity: selectedSeverity === "all" ? undefined : selectedSeverity,
         component_id: selectedComponent || undefined,
+        source: selectedSource,
       });
       const rows = response?.data ?? response ?? [];
 
@@ -170,6 +190,38 @@
     />
   </div>
 
+  <div class="flex flex-wrap items-center gap-2">
+    <span
+      class="text-xs uppercase tracking-wide text-text-sec-light dark:text-text-sec-dark"
+    >
+      Origen
+    </span>
+    {#each Object.entries(sourceMap) as [value, meta]}
+      <button
+        type="button"
+        class="rounded-full px-3 py-1 text-sm border transition-colors {selectedSource ===
+        value
+          ? meta.cls
+          : 'bg-slate-100 dark:bg-slate-800 border-border-light dark:border-border-dark text-text-main-light dark:text-text-main-dark'}"
+        aria-pressed={selectedSource === value}
+        onclick={() => {
+          selectedSource = value;
+          load(1);
+        }}
+      >
+        {meta.label}
+      </button>
+    {/each}
+    {#if selectedSource === "all" || selectedSource === "psalm"}
+      <a
+        href="/psalm"
+        class="ml-1 text-sm text-indigo-400 hover:text-indigo-300"
+      >
+        Ver la vista completa →
+      </a>
+    {/if}
+  </div>
+
   {#if loading}
     <div class="text-sm text-text-sec-light dark:text-text-sec-dark">
       Cargando bugs...
@@ -209,10 +261,29 @@
               </p>
             </div>
             <div class="flex flex-wrap gap-2">
+              {#if bug.is_psalm}
+                <span class="status-badge bg-indigo-500/10 text-indigo-300"
+                  >Psalm</span
+                >
+                {#if bug.psalm_category}
+                  <span class="status-badge bg-slate-500/10 text-slate-300">
+                    {bug.psalm_category}
+                  </span>
+                {/if}
+              {/if}
               <span class="status-badge {sm.cls}">{sm.label}</span>
               <span class="status-badge {vm.cls}">{vm.label}</span>
             </div>
           </div>
+          {#if bug.is_psalm && bug.psalm_file}
+            <p
+              class="font-mono text-xs text-text-sec-light dark:text-text-sec-dark"
+            >
+              {bug.psalm_type} · {bug.psalm_file}{bug.psalm_line_from
+                ? `:${bug.psalm_line_from}`
+                : ""}
+            </p>
+          {/if}
           <div
             class="flex flex-wrap items-center justify-between gap-3 text-sm text-text-sec-light dark:text-text-sec-dark"
           >
@@ -228,6 +299,16 @@
               {/if}
             </div>
             <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onclick={() => (taskBug = bug)}
+                class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 transition-colors"
+                title="Crear tarea"
+              >
+                <ListPlus size={14} />
+                <span>Tarea</span>
+              </button>
+
               <a
                 href={`/bugs/${bug.id}`}
                 class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-text-main-light dark:text-text-main-dark hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
@@ -272,3 +353,13 @@
     />
   {/if}
 </div>
+
+<CreateTaskModal
+  open={!!taskBug}
+  bug={taskBug}
+  onclose={() => (taskBug = null)}
+  on:created={() => {
+    taskBug = null;
+    load(pagination.current_page);
+  }}
+/>
