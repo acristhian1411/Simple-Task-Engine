@@ -14,6 +14,7 @@
     Link,
     Search,
     Terminal,
+    VideoOff,
     WifiOff,
   } from "lucide-svelte";
   import { refreshMe } from "$lib/stores/auth.js";
@@ -52,6 +53,8 @@
   let activeTab = $state("info");
   let selectedBugId = $state("");
   let videoUrl = $state("");
+  // loading | ready | missing (el archivo no está en el servidor) | error
+  let videoState = $state("loading");
   let newToken = $state("");
   let tokenBusy = $state(false);
   let listSearch = $state("");
@@ -242,16 +245,24 @@
       : "";
     logs = { console: [], network: [] };
     resetPlayer();
-    try {
-      const [file, logData] = await Promise.all([
-        getRecordingFile(recording.id),
-        getRecordingLogs(recording.id),
-      ]);
-      if (selected?.id !== recording.id) return;
-      videoUrl = URL.createObjectURL(file);
-      logs = logData;
-    } catch (e) {
-      error = errorMessage(e, "No se pudo abrir la grabación");
+    videoState = "loading";
+    // Video y registros se cargan por separado: si falta el video,
+    // igual se pueden revisar la consola y el network (y al revés).
+    const [file, logData] = await Promise.allSettled([
+      getRecordingFile(recording.id),
+      getRecordingLogs(recording.id),
+    ]);
+    if (selected?.id !== recording.id) return;
+    if (file.status === "fulfilled") {
+      videoUrl = URL.createObjectURL(file.value);
+      videoState = "ready";
+    } else {
+      videoState = file.reason?.response?.status === 404 ? "missing" : "error";
+    }
+    if (logData.status === "fulfilled") {
+      logs = logData.value;
+    } else {
+      error = errorMessage(logData.reason, "No se pudieron cargar la consola y el network de esta grabación");
     }
   }
 
@@ -561,7 +572,19 @@
               onended={() => (playing = false)}
             ></video>
           {:else}
-            <p class="text-sm text-slate-400">Cargando video…</p>
+            <div class="max-w-sm text-center text-sm text-slate-400">
+              {#if videoState === "missing"}
+                <VideoOff size={28} class="mx-auto mb-2 text-slate-500" />
+                <p class="font-medium text-slate-300">El video no está disponible</p>
+                <p class="mt-1">No se encontró el archivo en el servidor. La consola y el network se pueden revisar igual.</p>
+              {:else if videoState === "error"}
+                <VideoOff size={28} class="mx-auto mb-2 text-slate-500" />
+                <p class="font-medium text-slate-300">No se pudo cargar el video</p>
+                <button class="mt-2 text-indigo-400 hover:underline" onclick={() => openRecording(selected)}>Reintentar</button>
+              {:else}
+                <p>Cargando video…</p>
+              {/if}
+            </div>
           {/if}
         </div>
 
