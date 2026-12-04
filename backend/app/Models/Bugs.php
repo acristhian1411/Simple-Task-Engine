@@ -22,7 +22,38 @@ class Bugs extends Model implements Auditable
         'test_case_id',
         'test_step_id',
         'reported_by_id',
+        'is_psalm',
+        'psalm_id',
+        'psalm_type',
+        'psalm_severity',
+        'psalm_category',
+        'psalm_file',
+        'psalm_line_from',
+        'psalm_line_to',
+        'psalm_column_from',
+        'psalm_column_to',
+        'psalm_snippet',
+        'psalm_selected_text',
+        'psalm_cwe_ids',
+        'psalm_taint_trace',
+        'psalm_link',
+        'psalm_is_security',
+        'psalm_report_key',
+        'psalm_first_seen_at',
+        'psalm_last_seen_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_psalm' => 'boolean',
+            'psalm_is_security' => 'boolean',
+            'psalm_cwe_ids' => 'array',
+            'psalm_taint_trace' => 'array',
+            'psalm_first_seen_at' => 'datetime',
+            'psalm_last_seen_at' => 'datetime',
+        ];
+    }
 
     public function component(): BelongsTo
     {
