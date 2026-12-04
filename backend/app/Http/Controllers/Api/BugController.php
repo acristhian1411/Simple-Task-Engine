@@ -87,7 +87,9 @@ class BugController extends ApiController
     {
         try {
             $bug = $this->service->findOrFail($id);
-            $bug = $this->service->update($bug, $request->all());
+            // Se usan solo los campos validados: is_psalm y psalm_id los maneja
+            // el importador y no se pueden cambiar desde la API.
+            $bug = $this->service->update($bug, $request->validated());
             return $this->showAfterAction($bug, 'update');
         } catch (\Throwable $e) {
             return $this->respondException($e);
