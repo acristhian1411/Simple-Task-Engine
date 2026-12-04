@@ -10,6 +10,7 @@
   import ComponentSelect from "$lib/components/ComponentSelect.svelte";
   import SearchSelect from "$lib/components/SearchSelect.svelte";
   import Comments from "$lib/components/Comments.svelte";
+  import BugRecordings from "$lib/components/BugRecordings.svelte";
 
   let loading = $state(true);
   let error = $state("");
@@ -208,6 +209,7 @@
         </button>
       </div>
     </form>
+    <BugRecordings bugId={bug.id} />
     <Comments refId={bug.id} refTable="bugs" />
   {/if}
 </div>

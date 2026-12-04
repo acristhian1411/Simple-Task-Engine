@@ -19,7 +19,7 @@ class RecordingController extends ApiController
         try {
             $data = $this->service->list([
                 'status' => $request->query('status'),
-                'recordable_type' => $request->query('recordable_type'),
+                'recordable_type' => $this->recordableTypeFilter($request->query('recordable_type')),
                 'recordable_id' => $request->query('recordable_id'),
             ]);
             return $this->showAll($data);
@@ -165,6 +165,23 @@ class RecordingController extends ApiController
         } catch (\Throwable $e) {
             return $this->respondException($e);
         }
+    }
+
+    /**
+     * Permite filtrar con alias cortos (?recordable_type=bug) además del nombre de clase guardado.
+     */
+    private function recordableTypeFilter(?string $type): ?string
+    {
+        if ($type === null || $type === '') {
+            return null;
+        }
+
+        return match (strtolower($type)) {
+            'task', 'tasks' => (new Task())->getMorphClass(),
+            'bug', 'bugs' => (new Bugs())->getMorphClass(),
+            'test-case', 'test-cases', 'test_case' => (new TestCases())->getMorphClass(),
+            default => $type,
+        };
     }
 
     private function resolveRecordable(string $type, int $id): \Illuminate\Database\Eloquent\Model

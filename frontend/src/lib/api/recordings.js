@@ -9,6 +9,10 @@ export function getAllRecordings() {
   return getAllPages(getRecordings);
 }
 
+export function getBugRecordings(bugId) {
+  return getAllPages(getRecordings, { recordable_type: 'bug', recordable_id: bugId });
+}
+
 export async function getRecordingLogs(id) {
   const res = await http.get(`/recordings/${id}/logs`);
   return res.data;
