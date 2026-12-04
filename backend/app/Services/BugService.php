@@ -15,35 +15,26 @@ class BugService
 
     public function list(array $filters = []): Collection
     {
-        $query = Bugs::query();
-        if (isset($filters['test_case_id'])) {
-            $query->where('test_case_id', $filters['test_case_id']);
-        }
-        if (isset($filters['test_step_id'])) {
-            $query->where('test_step_id', $filters['test_step_id']);
-        }
-        if (isset($filters['component_id'])) {
-            $query->where('component_id', $filters['component_id']);
-        }
-        if (isset($filters['status'])) {
-            $query->where('status', $filters['status']);
-        }
-        if (isset($filters['severity'])) {
-            $query->where('severity', $filters['severity']);
-        }
-        if (isset($filters['search'])) {
-            $s = $filters['search'];
-            $query->where(function ($q) use ($s) {
-                $q->where('title', 'ILIKE', "%$s%")
-                    ->orWhere('description', 'ILIKE', "%$s%");
-            });
-        }
+        $query = $this->applyFilters(Bugs::query(), $filters);
         return $query->latest()->get();
     }
 
     public function listWithRelations(array $filters = []): Collection
     {
-        $query = Bugs::with('component', 'testCase', 'testStep', 'reportedBy');
+        $query = $this->applyFilters(Bugs::with('component', 'testCase', 'testStep', 'reportedBy'), $filters);
+        return $query->latest()->get();
+    }
+
+    /**
+     * Aplica los filtros comunes a los listados de bugs.
+     *
+     * "source" distingue los bugs manuales (por defecto) de los importados de Psalm:
+     *   manual → solo los que no vinieron de un informe de Psalm
+     *   psalm  → solo los importados
+     *   all    → todos
+     */
+    private function applyFilters($query, array $filters = [])
+    {
         if (isset($filters['test_case_id'])) {
             $query->where('test_case_id', $filters['test_case_id']);
         }
@@ -59,14 +50,48 @@ class BugService
         if (isset($filters['severity'])) {
             $query->where('severity', $filters['severity']);
         }
+
+        // Filtros propios de los hallazgos de Psalm.
+        $source = $filters['source'] ?? 'manual';
+        if ($source === 'manual') {
+            $query->where('is_psalm', false);
+        } elseif ($source === 'psalm') {
+            $query->where('is_psalm', true);
+        }
+
+        if (!empty($filters['psalm_severity'])) {
+            $query->whereIn('psalm_severity', (array) $filters['psalm_severity']);
+        }
+        if (!empty($filters['psalm_category'])) {
+            $query->whereIn('psalm_category', (array) $filters['psalm_category']);
+        }
+        if (!empty($filters['psalm_type'])) {
+            $query->whereIn('psalm_type', (array) $filters['psalm_type']);
+        }
+        if (!empty($filters['psalm_file'])) {
+            $files = (array) $filters['psalm_file'];
+            $query->where(function ($q) use ($files) {
+                foreach ($files as $file) {
+                    // Una ruta que termina en "/" es un prefijo de directorio.
+                    if (str_ends_with($file, '/')) {
+                        $q->orWhere('psalm_file', 'like', $file . '%');
+                    } else {
+                        $q->orWhere('psalm_file', $file);
+                    }
+                }
+            });
+        }
+
         if (isset($filters['search'])) {
             $s = $filters['search'];
             $query->where(function ($q) use ($s) {
                 $q->where('title', 'ILIKE', "%$s%")
-                    ->orWhere('description', 'ILIKE', "%$s%");
+                    ->orWhere('description', 'ILIKE', "%$s%")
+                    ->orWhere('psalm_type', 'ILIKE', "%$s%")
+                    ->orWhere('psalm_file', 'ILIKE', "%$s%");
             });
         }
-        return $query->latest()->get();
+        return $query;
     }
 
     public function create(array $data): Bugs

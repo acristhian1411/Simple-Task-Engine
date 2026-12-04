@@ -27,11 +27,28 @@ class BugController extends ApiController
                 'severity' => $request->query('severity'),
                 'component_id' => $request->query('component_id'),
                 'search' => $request->query('search'),
+                'source' => $request->query('source', 'manual'),
+                'psalm_severity' => $this->csv($request->query('psalm_severity')),
+                'psalm_category' => $this->csv($request->query('psalm_category')),
+                'psalm_type' => $this->csv($request->query('psalm_type')),
+                'psalm_file' => $this->csv($request->query('psalm_file')),
             ]);
             return $this->showAll($data);
         } catch (\Throwable $e) {
             return $this->respondException($e);
         }
+    }
+
+    /**
+     * Un query param que acepta varios valores separados por comas.
+     */
+    private function csv(mixed $v): array
+    {
+        if (!is_string($v) || $v === '') {
+            return [];
+        }
+
+        return array_values(array_filter(array_map('trim', explode(',', $v))));
     }
 
     public function indexByTestCase(int $testCaseId)
