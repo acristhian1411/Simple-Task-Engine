@@ -167,6 +167,28 @@ make import-use-cases SQLITE_FILE=../use_cases/sqlite.db
 
 El modo `DRY_RUN=1` valida y revierte la transacción. La importación conserva IDs de origen mediante una tabla de correspondencias y puede repetirse con el mismo `source-key`. Migra tablas, comentarios, auditorías y metadatos de grabaciones; no copia videos ni logs. Las auditorías que apunten a casos o bugs ya eliminados se omiten y se reportan por ID. Los tokens de extensión importados quedan revocados y las contraseñas de usuarios migrados deben asignarse/restablecerse administrativamente.
 
+### Análisis estático (Psalm)
+
+Los informes JSON de [Psalm](https://psalm.dev) se importan a la tabla de bugs y se ven en la sección **Psalm** de la app (`/psalm`).
+
+Generá el informe con:
+
+```bash
+vendor/bin/psalm --report=psalm/psalm-report.json
+```
+
+Después subilo desde **Psalm → Subir informe** (o por API: `POST /api/psalm/import` con el archivo en el campo `file`).
+
+- Los hallazgos importados quedan marcados con `is_psalm = true` y **no se mezclan con los bugs manuales**: el listado de `/bugs` muestra solo los manuales por defecto; se puede cambiar con el filtro de origen (`manual`, `psalm`, `all`).
+- Cada hallazgo se identifica con un **fingerprint estable**: `sha1(tipo|archivo|mensaje|fragmento)#ordinal`, sin línea ni columna. Subir el mismo informe dos veces **no duplica nada**: los hallazgos existentes se actualizan y los que ya no aparecen se marcan como `resolved` (no se borra nada).
+- El informe se procesa **por streaming** (se recorre el archivo por bloques y se procesa un hallazgo a la vez), así que el consumo de memoria no crece con el tamaño del informe. Se aceptan archivos de hasta **64 MB** (~40.000 hallazgos).
+- Un hallazgo borrado a mano **se restaura** al reimportar, conservando su id: no se pierden los vínculos con las tareas.
+- La severidad de Psalm (`error`/`warning`/`info`) se guarda en `psalm_severity`; además se mapea a `bugs.severity` (`critical`/`medium`/`low`) para el dashboard.
+- Las categorías se calculan con las reglas de `backend/config/psalm-categories.php`.
+- Desde un hallazgo se puede **crear una tarea** asignada a un miembro del tablero, que queda vinculada al bug (`relation_type: fixes`).
+
+Endpoints: `POST /api/psalm/import`, `GET /api/psalm/summary`, `GET /api/psalm/files`, `GET /api/psalm/imports`, y `GET /api/bugs?source=manual|psalm|all` con los filtros `psalm_severity`, `psalm_category`, `psalm_type` y `psalm_file`.
+
 ## Migraciones
 
 Las migraciones específicas del dominio unificado (`components`,
